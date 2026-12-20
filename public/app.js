@@ -9,7 +9,7 @@ function render(){
  const msg=$('msg').value.trim()
  $('length').textContent=msg.length+' / 2000'
  $('count').textContent=numbers.length+' válidos · '+(valid.length-numbers.length)+' repetidos · '+(raw.length-valid.length)+' inválidos'
- $('bubble').textContent=msg?msg+'\n\nPara não receber mais mensagens, responda SAIR.':'Sua mensagem aparecerá aqui.'
+ $('bubble').textContent=msg?msg:'Sua mensagem aparecerá aqui.'
  ready=!!msg&&numbers.length>0&&numbers.length<=50&&raw.length===valid.length
  $('start').disabled=busy||locked||!sender||!ready||!live||!$('consent').checked||!['livre','simulada','finalizada'].includes(stage)
  $('pause').disabled=busy||!['enviando','pausada'].includes(stage)

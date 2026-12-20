@@ -5,7 +5,7 @@ const cmd=(action,test=false,extra={})=>fn(7,test)({body:{...payload,action,...e
 assert(cmd('start',true).error)
 assert(cmd('start',false,{consent:false}).error)
 assert(cmd('simulate').info.includes('2 elegíveis'))
-assert.equal(cmd('start').pending,2)
+assert.equal(cmd('start').pending,2);assert.equal(s.job.msg,payload.message)
 assert(cmd('start').info.includes('já'))
 const tick=(data={})=>fn(2)(data,()=>s)
 cmd('pause');assert.equal(tick().length,0);cmd('resume')
