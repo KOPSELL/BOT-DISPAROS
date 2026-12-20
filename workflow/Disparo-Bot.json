@@ -1,5 +1,5 @@
 {
-  "name": "Disparo Bot • Painel + WhatsApp",
+  "name": "Kopcode | Envio imediato e intervalo",
   "nodes": [
     {
       "name": "Entrada WhatsApp",
@@ -19,7 +19,7 @@
       "webhookId": "2a075152-73e9-4dac-83d2-a48d453226ca"
     },
     {
-      "name": "Fila por minuto",
+      "name": "Verificar fila",
       "id": "kop-1",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -27,8 +27,8 @@
         "rule": {
           "interval": [
             {
-              "field": "minutes",
-              "minutesInterval": 1
+              "field": "seconds",
+              "secondsInterval": 15
             }
           ]
         }
@@ -44,11 +44,11 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "parameters": {
-        "jsCode": "const admin='55DDDNUMERO', instancia='KOPCODE-DISPAROS', base='https://SUA-EVOLUTION', teste=true;\nif(!/^55\\d{10,11}$/.test(admin)||instancia==='SUA_INSTANCIA'||base.includes('SUA-EVOLUTION')) throw Error('Preencha as configurações nas primeiras linhas');\nconst s=$getWorkflowStaticData('global'), b=$json.body;\nconst send=(number,text,tipo='admin')=>[{json:{url:base.replace(/\\/+$/,'')+'/message/sendText/'+encodeURIComponent(instancia),number,text,tipo}}];\nconst reply=t=>send(admin,t);\nconst j=s.job;\nconst status=()=>j?'Estado: '+j.stage+' | Pendentes: '+j.lista.length+' | Aceitos pela API: '+j.ok+' | Sem confirmação: '+j.fail+' | Descadastrados na fila: '+j.skip:'Nenhuma campanha.';\nif(!$json.headers&&!b){\n if(!j||j.stage!=='enviando'||teste)return [];\n while(j.lista.length&&s.stop?.[j.lista[0]]){j.lista.shift();j.skip++}\n if(!j.lista.length){j.stage='finalizada';return reply(status())}\n return send(j.lista.shift(),j.msg,'campanha')\n}\nconst d=b.data,k=d?.key,r=k?.remoteJid||'';\nif(!b||b.instance!==instancia||k?.fromMe!==false||!k.id||!/@(s\\.whatsapp\\.net|lid)$/.test(r))return [];\nconst n=[r,k.remoteJidAlt].find(x=>/^\\d+@s\\.whatsapp\\.net$/.test(x||''))?.split('@')[0];\nconst t=(d.message?.conversation||d.message?.extendedTextMessage?.text||'').trim(),c=t.toLowerCase();\nif(!n||!t)return [];\nif(n!==admin){\n if(['sair','parar','stop'].includes(c)){s.stop??={};s.stop[n]=true}\n return []\n}\ns.ids??=[];if(s.ids.includes(k.id))return [];\ns.ids=[...s.ids.slice(-99),k.id];\nif(c==='/status')return reply(status());\nif(c==='/cancelar'){delete s.job;return reply('Fila cancelada. Um envio em andamento pode terminar.')}\nif(c==='/pausar'&&j?.stage==='enviando'){j.stage='pausada';return reply(status())}\nif(c==='/retomar'&&j?.stage==='pausada'&&!teste){j.stage='enviando';return reply(status())}\nif(c==='/disparo'){\n if(j&&!['finalizada','simulada'].includes(j.stage))return reply(status()+' Use /cancelar para começar de novo.');\n s.job={stage:'lista',lista:[],ok:0,fail:0,skip:0};\n return reply('Envie até 50 números brasileiros com DDD, um por linha. Inclua apenas quem autorizou receber mensagens.')\n}\nif(!j)return [];\nif(j.stage==='lista'){\n const arr=t.split(/[\\n,;]+/).map(x=>x.trim()).filter(Boolean);\n if(!arr.length||arr.length>50)return reply('Envie de 1 a 50 números.');\n const nums=arr.map(x=>x.replace(/[ ()+.-]/g,'')).map(x=>x.length<=11?'55'+x:x);\n if(nums.some(x=>!/^55[1-9]\\d(?:9\\d{8}|[2-5]\\d{7})$/.test(x)))return reply('Confira a lista e reenvie com DDD, um número por linha.');\n j.lista=[...new Set(nums)].filter(x=>x!==admin&&!s.stop?.[x]);\n if(!j.lista.length)return reply('Nenhum número elegível. Reenvie a lista.');\n j.stage='texto';return reply(j.lista.length+' elegíveis. Ignorados: '+(nums.length-j.lista.length)+'. Agora envie o texto.')\n}\nif(j.stage==='texto'&&!t.startsWith('/')){\n if(t.length>2000)return reply('Use até 2000 caracteres.');\n j.msg=t;\n j.stage='previa';j.test=teste;j.pin=String(Date.now()).slice(-6);\n return reply((teste?'SIMULAÇÃO':'ENVIO REAL')+' • '+j.lista.length+' contatos\\n'+j.lista.join(', ')+'\\n\\n'+j.msg+'\\n\\nSe todos autorizaram, envie /confirmar '+j.pin+' ou /editar ou /cancelar')\n}\nif(j.stage==='previa'){\n if(c==='/editar'){j.stage='texto';return reply('Envie o novo texto.')}\n if(c==='/confirmar '+j.pin&&teste===j.test){\n if(teste){j.stage='simulada';return reply('Simulação concluída. Nenhum destinatário recebeu a mensagem.')}\n j.stage='enviando';return reply('Fila iniciada. Um contato por minuto. /status /pausar /retomar /cancelar')\n }\n return reply('Confira o código da prévia ou use /cancelar.')\n}\nreturn []"
+        "jsCode": "const admin='', instancia='KOPCODE-DISPAROS', base='https://SUA-EVOLUTION', teste=true;\nif(admin && !/^55\\d{10,11}$/.test(admin)||instancia==='SUA_INSTANCIA'||base.includes('SUA-EVOLUTION')) throw Error('Preencha as configurações nas primeiras linhas');\nconst s=$getWorkflowStaticData('global'), b=$json.body;\nconst send=(number,text,tipo='admin')=>[{json:{url:base.replace(/\\/+$/,'')+'/message/sendText/'+encodeURIComponent(instancia),number,text,tipo}}];\nconst reply=t=>admin?send(admin,t):[];\nconst j=s.job;\nconst status=()=>j?'Estado: '+j.stage+' | Pendentes: '+j.lista.length+' | Aceitos pela API: '+j.ok+' | Sem confirmação: '+j.fail+' | Descadastrados na fila: '+j.skip:'Nenhuma campanha.';\nif(!$json.headers&&!b){\n if(!j||j.stage!=='enviando'||teste||Date.now()<(j.nextAt||0))return [];\n while(j.lista.length&&s.stop?.[j.lista[0]]){j.lista.shift();j.skip++}\n if(!j.lista.length){j.stage='finalizada';s.job={...j};return reply(status())}\n j.nextAt=Date.now()+(j.delay||60)*1000;\n const packet=send(j.lista.shift(),j.msg,'campanha')\n s.job={...j};return packet\n}\nconst d=b?.data,k=d?.key,r=k?.remoteJid||'';\nif(!b||b.instance!==instancia||k?.fromMe!==false||!k.id||!/@(s\\.whatsapp\\.net|lid)$/.test(r))return [];\nconst n=[r,k.remoteJidAlt].find(x=>/^\\d+@s\\.whatsapp\\.net$/.test(x||''))?.split('@')[0];\nconst t=(d.message?.conversation||d.message?.extendedTextMessage?.text||'').trim(),c=t.toLowerCase();\nif(!n||!t)return [];\nif(n!==admin){\n if(['sair','parar','stop'].includes(c)){s.stop={...s.stop,[n]:true}}\n return []\n}\ns.ids??=[];if(s.ids.includes(k.id))return [];\ns.ids=[...s.ids.slice(-99),k.id];\nif(c==='/status')return reply(status());\nif(c==='/cancelar'){delete s.job;return reply('Fila cancelada. Um envio em andamento pode terminar.')}\nif(c==='/pausar'&&j?.stage==='enviando'){j.stage='pausada';return reply(status())}\nif(c==='/retomar'&&j?.stage==='pausada'&&!teste){j.stage='enviando';return reply(status())}\nif(c==='/disparo'){\n if(j&&!['finalizada','simulada'].includes(j.stage))return reply(status()+' Use /cancelar para começar de novo.');\n s.job={stage:'lista',lista:[],ok:0,fail:0,skip:0};\n return reply('Envie até 50 números brasileiros com DDD, um por linha. Inclua apenas quem autorizou receber mensagens.')\n}\nif(!j)return [];\nif(j.stage==='lista'){\n const arr=t.split(/[\\n,;]+/).map(x=>x.trim()).filter(Boolean);\n if(!arr.length||arr.length>50)return reply('Envie de 1 a 50 números.');\n const nums=arr.map(x=>x.replace(/[ ()+.-]/g,'')).map(x=>x.length<=11?'55'+x:x);\n if(nums.some(x=>!/^55[1-9]\\d(?:9\\d{8}|[2-5]\\d{7})$/.test(x)))return reply('Confira a lista e reenvie com DDD, um número por linha.');\n j.lista=[...new Set(nums)].filter(x=>x!==admin&&!s.stop?.[x]);\n if(!j.lista.length)return reply('Nenhum número elegível. Reenvie a lista.');\n j.stage='texto';return reply(j.lista.length+' elegíveis. Ignorados: '+(nums.length-j.lista.length)+'. Agora envie o texto.')\n}\nif(j.stage==='texto'&&!t.startsWith('/')){\n if(t.length>2000)return reply('Use até 2000 caracteres.');\n j.msg=t;\n j.stage='previa';j.test=teste;j.pin=String(Date.now()).slice(-6);\n return reply((teste?'SIMULAÇÃO':'ENVIO REAL')+' • '+j.lista.length+' contatos\\n'+j.lista.join(', ')+'\\n\\n'+j.msg+'\\n\\nSe todos autorizaram, envie /confirmar '+j.pin+' ou /editar ou /cancelar')\n}\nif(j.stage==='previa'){\n if(c==='/editar'){j.stage='texto';return reply('Envie o novo texto.')}\n if(c==='/confirmar '+j.pin&&teste===j.test){\n if(teste){j.stage='simulada';return reply('Simulação concluída. Nenhum destinatário recebeu a mensagem.')}\n j.stage='enviando';return reply('Fila iniciada. Um contato por minuto. /status /pausar /retomar /cancelar')\n }\n return reply('Confira o código da prévia ou use /cancelar.')\n}\nreturn []"
       },
       "position": [
-        300,
-        100
+        825,
+        130
       ]
     },
     {
@@ -65,7 +65,7 @@
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({number:$json.number,text:$json.text}) }}",
         "options": {
-          "timeout": 12000,
+          "timeout": 9000,
           "redirect": {
             "redirect": {
               "followRedirects": false
@@ -74,8 +74,8 @@
         }
       },
       "position": [
-        600,
-        100
+        1060,
+        130
       ],
       "onError": "continueRegularOutput"
     },
@@ -85,11 +85,11 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "parameters": {
-        "jsCode": "const a=$('Configurar e controlar').first().json;\nconst j=$getWorkflowStaticData('global').job;\nconst ok=!!$json.key?.id&&!$json.error;\nif(a.tipo==='campanha'&&j){if(ok)j.ok++;else j.fail++}\nreturn [{json:{aceito:ok,tipo:a.tipo}}]"
+        "jsCode": "const a=$('Configurar e controlar').first().json;\nconst s=$getWorkflowStaticData('global'),j=s.job;\nconst ok=!!$json.key?.id&&!$json.error;\nif(a.tipo!=='campanha'||!j)return [{json:{aceito:ok}}];\nif(ok)j.ok++;else j.fail++;\nif(!j.lista.length)j.stage='finalizada';\nelse if(!ok)j.stage='pausada';\ns.job={...j};\nreturn [{json:{version:2,test:false,stage:j.stage,delay:j.delay||60,nextAt:j.nextAt,pending:j.lista.length,ok:j.ok,failed:j.fail,skipped:j.skip,error:!ok,info:ok?'Primeiro envio aceito pela API.':'Envio sem confirmação. Confira a Evolution antes de continuar.'}}];"
       },
       "position": [
-        900,
-        100
+        1280,
+        130
       ]
     },
     {
@@ -100,7 +100,7 @@
       "parameters": {
         "width": 1080,
         "height": 260,
-        "content": "## Kopcode • Campanhas de texto\n1. Configurar e controlar → preencha admin (55 + DDD + número de outro WhatsApp), instancia e base HTTPS sem /manager. Mantenha teste=true.\n2. Entrada WhatsApp → credencial Header Auth com nome x-kop-token e segredo aleatório. Use WHATSAPP_WEBHOOK_TOKEN. O painel configura o webhook ao gerar o QR.\n3. Evolution API → outra credencial Header Auth com nome apikey e EVOLUTION_INSTANCE_TOKEN.\n4. Publique e envie /disparo pelo WhatsApp administrador. Aguarde cada resposta. Para produção altere teste=false, publique novamente e inicie nova campanha.\n5. /status • /pausar • /retomar • /cancelar. SAIR bloqueia o contato. Relatório no minuto seguinte ao último envio. Evite execuções simultâneas.\n6. Repita a primeira linha em Comandos do painel. Painel web usa Header Auth x-panel-token separado. Consulte README."
+        "content": "## QR Code • envios reais\nPainel web → x-panel-token = N8N_TOKEN. Entrada WhatsApp → x-kop-token = WHATSAPP_WEBHOOK_TOKEN.\nEvolution API → apikey = EVOLUTION_INSTANCE_TOKEN. Use as três credenciais Header Auth já salvas.\nO primeiro contato é processado na confirmação. A fila consulta o intervalo a cada 15 segundos. Uma falha pausa os próximos envios.\nPublique apenas uma versão. Preserve os descadastros do fluxo existente."
       },
       "position": [
         -50,
@@ -132,27 +132,61 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "parameters": {
-        "jsCode": "const admin='55DDDNUMERO', instancia='KOPCODE-DISPAROS', base='https://SUA-EVOLUTION', teste=true;\nif(!/^55\\d{10,11}$/.test(admin)||instancia==='SUA_INSTANCIA'||base.includes('SUA-EVOLUTION')) throw Error('Preencha as configurações nas primeiras linhas');\nconst s=$getWorkflowStaticData('global'), j=s.job;\nconst {action,numbers,message,consent,id}=$json.body||{};\nfunction out(info='',error=false){\n const x=s.job;\n return [{json:{info,error,stage:x?.stage||'livre',pending:x?.lista.length||0,ok:x?.ok||0,failed:x?.fail||0,skipped:x?.skip||0,test:teste}}]\n}\nif(action==='status')return out();\nif(action==='simulate'||action==='start'){\n if(!Array.isArray(numbers)||!numbers.length||numbers.length>50||numbers.some(n=>typeof n!=='string'||!/^55[1-9]\\d(?:9\\d{8}|[2-5]\\d{7})$/.test(n))||typeof message!=='string'||!message.trim()||message.length>2000)return out('Revise os números e a mensagem.',true);\n const lista=[...new Set(numbers)].filter(n=>n!==admin&&!s.stop?.[n]);\n if(!lista.length)return out('Nenhum destinatário elegível.',true);\n if(action==='simulate')return out('Simulação concluída. '+lista.length+' elegíveis, '+(numbers.length-lista.length)+' ignorados. Nenhuma mensagem enviada.');\n if(teste||consent!==true||!/^[-a-f0-9]{36}$/.test(id))return out('Envio bloqueado. Confira modo e autorização.',true);\n if(s.used?.includes(id))return out('Pedido já processado.');\n if(j&&!['finalizada','simulada'].includes(j.stage))return out('Já existe uma campanha em andamento.',true);\n s.used=[...(s.used||[]).slice(-99),id];\n s.job={stage:'enviando',lista,msg:message.trim(),ok:0,fail:0,skip:0};\n return out('Campanha iniciada com '+lista.length+' contatos.');\n}\nif(action==='pause'&&j?.stage==='enviando')j.stage='pausada';\nelse if(action==='resume'&&j?.stage==='pausada'&&!teste)j.stage='enviando';\nelse if(action==='cancel'&&j){delete s.job;return out('Fila cancelada. Um envio em andamento pode terminar.')}\nelse return out('Ação indisponível.',true);\nreturn out('Fila atualizada.');"
+        "jsCode": "const admin='', instancia='KOPCODE-DISPAROS', base='https://SUA-EVOLUTION', teste=true;\nif(admin && !/^55\\d{10,11}$/.test(admin)||instancia==='SUA_INSTANCIA'||base.includes('SUA-EVOLUTION')) throw Error('Preencha as configurações nas primeiras linhas');\nconst s=$getWorkflowStaticData('global'), j=s.job;\nconst {delay=60,action,numbers,message,consent,id}=$json.body||{};\nfunction out(info='',error=false,dispatch=false){\n const x=s.job;\n return [{json:{dispatch,version:2,delay:x?.delay||60,nextAt:x?.nextAt||0,info,error,stage:x?.stage||'livre',pending:x?.lista.length||0,ok:x?.ok||0,failed:x?.fail||0,skipped:x?.skip||0,test:teste}}]\n}\nif(action==='status')return out();\nif(action==='simulate'||action==='start'){\n if(!Number.isInteger(delay)||delay<30||delay>900)return out('Escolha entre 30 e 900 segundos.',true);\n if(!Array.isArray(numbers)||!numbers.length||numbers.length>50||numbers.some(n=>typeof n!=='string'||!/^55[1-9]\\d(?:9\\d{8}|[2-5]\\d{7})$/.test(n))||typeof message!=='string'||!message.trim()||message.length>2000)return out('Revise os números e a mensagem.',true);\n const lista=[...new Set(numbers)].filter(n=>n!==admin&&!s.stop?.[n]);\n if(!lista.length)return out('Nenhum destinatário elegível.',true);\n if(action==='simulate')return out('Simulação concluída. '+lista.length+' elegíveis, '+(numbers.length-lista.length)+' ignorados. Nenhuma mensagem enviada.');\n if(teste||consent!==true||!/^[-a-f0-9]{36}$/.test(id))return out('Envio bloqueado. Confira modo e autorização.',true);\n if(s.used?.includes(id))return out('Pedido já processado.');\n if(j&&!['finalizada','simulada'].includes(j.stage))return out('Já existe uma campanha em andamento.',true);\n s.used=[...(s.used||[]).slice(-99),id];\n s.job={stage:'enviando',delay,nextAt:0,lista,msg:message.trim(),ok:0,fail:0,skip:0};\n return out('Campanha iniciada com '+lista.length+' contatos.',false,true);\n}\nif(action==='pause'&&j?.stage==='enviando')j.stage='pausada';\nelse if(action==='resume'&&j?.stage==='pausada'&&!teste)j.stage='enviando';\nelse if(action==='cancel'&&j){delete s.job;return out('Fila cancelada. Um envio em andamento pode terminar.')}\nelse return out('Ação indisponível.',true);\ns.job={...j};return out('Fila atualizada.');"
       },
       "position": [
         300,
         510
       ]
+    },
+    {
+      "id": "dispatch",
+      "name": "Enviar agora?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        535,
+        510
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "start",
+              "leftValue": "={{ $json.dispatch }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "response",
+      "name": "Responder ao painel",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        835,
+        570
+      ],
+      "parameters": {}
     }
   ],
   "connections": {
     "Entrada WhatsApp": {
-      "main": [
-        [
-          {
-            "node": "Configurar e controlar",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Fila por minuto": {
       "main": [
         [
           {
@@ -190,6 +224,46 @@
         [
           {
             "node": "Comandos do painel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar fila": {
+      "main": [
+        [
+          {
+            "node": "Configurar e controlar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comandos do painel": {
+      "main": [
+        [
+          {
+            "node": "Enviar agora?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar agora?": {
+      "main": [
+        [
+          {
+            "node": "Configurar e controlar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder ao painel",
             "type": "main",
             "index": 0
           }

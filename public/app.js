@@ -1,4 +1,5 @@
 const $=id=>document.getElementById(id)
+let modern=false,nextAt=0,activeDelay=60,checking=false,revision=0
 let sender="",locked=false,session=0,poll,countdown,watching=false
 let numbers=[],ready=false,live=false,busy=false,stage='',id
 function render(){
@@ -10,6 +11,8 @@ function render(){
  $('length').textContent=msg.length+' / 2000'
  $('count').textContent=numbers.length+' válidos · '+(valid.length-numbers.length)+' repetidos · '+(raw.length-valid.length)+' inválidos'
  $('bubble').textContent=msg?msg:'Sua mensagem aparecerá aqui.'
+ $('delay').disabled=!modern
+ $('timing').textContent=modern?'Primeiro envio imediato. Os demais seguem a ordem da lista, com até 15 s adicionais de espera por verificação.':$('login').hidden?'Atualize o fluxo n8n para habilitar intervalos. O fluxo anterior usa 1 minuto.':'Entre para configurar o intervalo.'
  ready=!!msg&&numbers.length>0&&numbers.length<=50&&raw.length===valid.length
  $('start').disabled=busy||locked||!sender||!ready||!live||!$('consent').checked||!['livre','simulada','finalizada'].includes(stage)
  $('pause').disabled=busy||!['enviando','pausada'].includes(stage)
@@ -17,7 +20,7 @@ function render(){
  $('cancel').disabled=busy||!stage||stage==='livre'
 }
 function edit(){id=undefined;$('notice').textContent='';render()}
-for(const k of ['list','msg','consent'])$(k).oninput=edit
+for(const k of ['list','msg','consent','delay'])$(k).oninput=edit
 $('file').onchange=async e=>{const f=e.target.files[0];if(f){$('list').value=await f.text();edit()}}
 $('pass').oninput=()=>{live=false;stage='';$('mode').textContent='Desconectado';render()}
 async function run(action){
@@ -29,19 +32,18 @@ async function run(action){
  if(!$('pass').value){$('pass').focus();note.textContent='Digite a senha do painel.';return}
  if(action==='start'&&!confirm('Enviar pelo WhatsApp +'+sender+' para até '+numbers.length+' contatos autorizados?'))return
  if(action==='cancel'&&!confirm('Cancelar a fila atual?'))return
- busy=true;render();note.textContent='Consultando…'
+ revision++;busy=true;render();note.textContent='Consultando…'
  try{
  const body={action,sender}
- if(draft)Object.assign(body,{numbers,message:$('msg').value.trim(),consent:$('consent').checked,id:id??=crypto.randomUUID()})
+ if(draft)Object.assign(body,{delay:Number($('delay').value),numbers,message:$('msg').value.trim(),consent:$('consent').checked,id:id??=crypto.randomUUID()})
  const r=await fetch('/api/bot',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('pass').value},body:JSON.stringify(body)})
  const d=await r.json()
  if(!r.ok)throw Error(d.info)
  if(action==='login'&&d.authenticated){$('login').hidden=true;$('exit').hidden=false;connect('connection');busy=false;return await run('status')}
- live=d.test===false;stage=d.stage
+ showQueue(d)
  $('mode').textContent=live?'● Envio real':'● Simulação'
- $('stats').textContent='Fila '+stage+' · '+d.pending+' pendentes · '+d.ok+' aceitos pela API · '+d.failed+' sem confirmação · '+d.skipped+' descadastrados'
  note.textContent=d.info||'Fila atualizada.'
- if(action==='start'&&!d.error)$('consent').checked=false
+ if(action==='start')$('consent').checked=false
  }catch(e){live=false;stage='';$('mode').textContent='Desconectado';const msg=e.message+(['start','resume','cancel','pause'].includes(action)?' Atualize antes de repetir.':'')
  if(action==='login')$('waError').textContent=msg
  else $('stats').textContent=msg
@@ -98,3 +100,28 @@ $('exit').onclick=()=>location.reload()
 $('pair').onclick=$('refresh').onclick=()=>connect('pair')
 $('logout').onclick=()=>connect('logout')
 $('close').onclick=()=>{session++;hideCode();$('pair').hidden=false}
+
+function showQueue(d){
+ modern=d.version===2;live=d.test===false;stage=d.stage;nextAt=d.nextAt||0;activeDelay=d.delay||60
+ $('stats').textContent='Fila '+stage+' · '+d.pending+' pendentes · '+d.ok+' aceitos pela API · '+d.failed+' sem confirmação · '+d.skipped+' descadastrados'
+ if(stage==='pausada'&&d.failed)$('notice').textContent='Fila pausada. Verifique os envios sem confirmação na Evolution antes de retomar.'
+ clock()
+}
+function clock(){
+ const wait=Math.ceil((nextAt-Date.now())/1000)
+ $('progress').textContent=stage==='enviando'?(modern?'Intervalo de '+activeDelay+' s · '+(wait>0?'Próximo em pelo menos '+wait+' s':wait < -40?'Confira o agendador no n8n':'Aguardando o agendador…'):'Acompanhando a fila…'):stage==='finalizada'?'Campanha concluída':''
+}
+setInterval(clock,1000)
+setInterval(async()=>{
+ if(checking||busy||locked||!$('login').hidden||!['enviando','pausada'].includes(stage)||document.hidden)return
+ const rev=revision
+ checking=true
+ try{
+ const r=await fetch('/api/bot',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('pass').value},body:JSON.stringify({action:'status'}),signal:AbortSignal.timeout(12000)})
+ const d=await r.json()
+ if(rev!==revision)return
+ if(!r.ok)throw Error()
+ showQueue(d);render()
+ }catch{if(rev===revision)$('stats').textContent='Consulta indisponível. Tentando novamente…'}
+ finally{checking=false}
+},6000)
