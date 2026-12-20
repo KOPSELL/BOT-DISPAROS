@@ -22,6 +22,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];if(f){$('list').value=awa
 $('pass').oninput=()=>{live=false;stage='';$('mode').textContent='Desconectado';render()}
 async function run(action){
  if(busy||locked)return
+ if(action!=='login'&&!$('login').hidden){$('pass').focus();$('waError').textContent='Clique em Entrar para acessar o painel.';return}
  const note=$('notice')
  const draft=['simulate','start'].includes(action)
  if(draft&&!ready){note.textContent='Informe uma mensagem e de 1 a 50 contatos. Corrija os inválidos.';return}
@@ -35,16 +36,19 @@ async function run(action){
  const r=await fetch('/api/bot',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('pass').value},body:JSON.stringify(body)})
  const d=await r.json()
  if(!r.ok)throw Error(d.info)
- if(action==='status'&&!$('login').hidden){$('login').hidden=true;$('exit').hidden=false;connect('connection')}
+ if(action==='login'&&d.authenticated){$('login').hidden=true;$('exit').hidden=false;connect('connection');busy=false;return await run('status')}
  live=d.test===false;stage=d.stage
  $('mode').textContent=live?'● Envio real':'● Simulação'
  $('stats').textContent='Fila '+stage+' · '+d.pending+' pendentes · '+d.ok+' aceitos pela API · '+d.failed+' sem confirmação · '+d.skipped+' descadastrados'
  note.textContent=d.info||'Fila atualizada.'
  if(action==='start'&&!d.error)$('consent').checked=false
- }catch(e){live=false;stage='';$('mode').textContent='Desconectado';if(!$('login').hidden)$('exit').hidden=false;note.textContent=e.message+' Confira a fila antes de repetir.'}
+ }catch(e){live=false;stage='';$('mode').textContent='Desconectado';const msg=e.message+(['start','resume','cancel','pause'].includes(action)?' Atualize antes de repetir.':'')
+ if(action==='login')$('waError').textContent=msg
+ else $('stats').textContent=msg
+ note.textContent=action==='status'?'':msg}
  finally{busy=false;render()}
 }
-$('login').onsubmit=e=>{e.preventDefault();run('status')}
+$('login').onsubmit=e=>{e.preventDefault();run('login')}
 for(const k of ['simulate','start','pause','cancel','status'])$(k).onclick=()=>run(k==='pause'&&stage==='pausada'?'resume':k)
 render()
 function hideCode(){

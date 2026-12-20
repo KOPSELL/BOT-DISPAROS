@@ -21,4 +21,15 @@ const req={method:'POST',headers:{'content-type':'application/json'},body:{actio
 ;(async()=>{assert((await api(req,res)).error);assert.equal(res.code,401)
 global.fetch=async(url,o)=>{assert.equal(o.headers['x-panel-token'],process.env.N8N_TOKEN);return {ok:true,json:async()=>cmd('status')}}
 req.headers.authorization='Bearer '+process.env.PANEL_PASSWORD
-assert.equal((await api(req,res)).stage,'livre');console.log('OK')})()
+assert.equal((await api(req,res)).stage,'livre');req.body.action='login'
+global.fetch=async()=>{throw Error('offline')}
+assert((await api(req,res)).authenticated)
+req.body.action='status'
+assert.match((await api(req,res)).info,/domínio/)
+for(const status of [401,403,404,500]){
+ global.fetch=async()=>({ok:false,status})
+ assert((await api(req,res)).info.includes(String(status)))
+}
+global.fetch=async()=>({ok:true,json:async()=>[cmd('status')]})
+assert.equal((await api(req,res)).stage,'livre')
+console.log('OK')})()
