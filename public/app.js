@@ -71,7 +71,7 @@ async function connect(action){
   const d=await r.json()
   if(current!==session)return
   if(!r.ok)throw Error(d.info)
-  sender=d.connected?d.number:''
+  sender=d.connected?d.number:'';syncGroups(sender)
   $('state').className=d.connected?'on':''
   $('state').textContent=d.connected?(sender?'● Conectado · +'+sender:'Conectado · buscando número…'):'○ Desconectado'
   $('logout').hidden=!d.connected
@@ -88,7 +88,7 @@ async function connect(action){
   $('pair').hidden=d.connected||!$('pairing').hidden
   if(d.connected||!$('pairing').hidden)poll=setTimeout(()=>connect('connection'),sender?30000:3500)
  }catch(e){
-  sender='';hideCode();$('state').className='';$('state').textContent='Conexão não confirmada'
+  sender='';syncGroups('');hideCode();$('state').className='';$('state').textContent='Conexão não confirmada'
   $('waError').textContent=e.message;$('pair').hidden=false;$('logout').hidden=true
  }finally{
   watching=false;locked=false
@@ -125,3 +125,50 @@ setInterval(async()=>{
  }catch{if(rev===revision)$('stats').textContent='Consulta indisponível. Tentando novamente…'}
  finally{checking=false}
 },6000)
+
+let groupOwner='',groupRows=[],groupVersion=0
+const normalizeGroup=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
+function drawGroups(){
+ const query=normalizeGroup($('searchGroups').value)
+ const results=groupRows.filter(g=>normalizeGroup(g.name).includes(query))
+ $('totalGroups').textContent=groupRows.length
+ $('groupInfo').textContent=!groupRows.length?'Nenhum grupo nesta conta.':!results.length?'Nenhum grupo encontrado.':query?results.length+' de '+groupRows.length+' grupos':'Somente consulta · ordem alfabética'
+ $('groupList').replaceChildren(...results.map(g=>{
+  const row=document.createElement('li'),count=document.createElement('small')
+  row.textContent=g.name
+  count.textContent=g.size==null?'':g.size+(g.size===1?' participante':' participantes')
+  row.append(count)
+  return row
+ }))
+}
+function syncGroups(owner){
+ if(groupOwner===owner)return
+ groupVersion++;groupOwner=owner;groupRows=[]
+ $('groups').hidden=!owner
+ $('searchGroups').value=''
+ $('groupList').replaceChildren()
+ if(owner)loadGroups()
+}
+async function loadGroups(){
+ if(!groupOwner)return
+ const request=++groupVersion
+ $('reloadGroups').disabled=$('searchGroups').disabled=true
+ $('groupInfo').textContent='Consultando grupos…'
+ $('totalGroups').textContent='…'
+ try{
+  const r=await fetch('/api/bot',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('pass').value},body:JSON.stringify({action:'groups'}),signal:AbortSignal.timeout(35000)})
+  const data=await r.json()
+  if(request!==groupVersion)return
+  if(!r.ok)throw Error(data.info)
+  if(data.number!==groupOwner||!Array.isArray(data.groups))throw Error('Confira o número conectado e tente novamente.')
+  groupRows=data.groups;drawGroups()
+ }catch(e){
+  if(request!==groupVersion)return
+  groupRows=[];$('groupList').replaceChildren();$('totalGroups').textContent='—'
+  $('groupInfo').textContent=e.name==='TimeoutError'?'A consulta demorou. Tente atualizar.':e.message
+ }finally{
+  if(request===groupVersion)$('reloadGroups').disabled=$('searchGroups').disabled=false
+ }
+}
+$('searchGroups').oninput=drawGroups
+$('reloadGroups').onclick=loadGroups

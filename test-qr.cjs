@@ -16,6 +16,10 @@ global.fetch=async(url,o)=>{
   return ok({qrcode:{base64:'abc='}})
  }
  assert.equal(o.headers.apikey,token)
+ if(url.includes('fetchAllGroups')){
+  assert(url.endsWith('/'+name+'?getParticipants=false'))
+  return ok([{id:'1@g.us',subject:'Zeta',participants:[{id:'private'}]},{id:'2@g.us',subject:'Água',size:9},{id:'1@g.us'}])
+ }
  assert(url.endsWith('/'+name))
  if(url.includes('/webhook/set/')){
   assert.equal(data.webhook.headers['x-kop-token'],process.env.WHATSAPP_WEBHOOK_TOKEN)
@@ -39,11 +43,13 @@ async function run(action,sender){
  state='open';rows[0].ownerJid='5554999999999@s.whatsapp.net'
  const {number}=await run('connection')
  assert.equal(number,'5554999999999')
+ assert.deepEqual((await run('groups')).groups,[{name:'Água',size:9},{name:'Zeta',size:null}])
  assert((await run('start','123')).error)
  assert.equal(sent,0)
  await run('start',number);assert.equal(sent,1)
  stage='enviando';assert((await run('logout')).error);assert.equal(state,'open')
  stage='finalizada';assert.equal((await run('logout')).connected,false)
+ assert((await run('groups')).error)
  rows[0].token='other';assert((await run('pair')).error)
  assert(hooks>0);console.log('QR OK')
 })()
