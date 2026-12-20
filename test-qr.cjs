@@ -16,8 +16,13 @@ global.fetch=async(url,o)=>{
   return ok({qrcode:{base64:'abc='}})
  }
  assert.equal(o.headers.apikey,token)
+  if(url.includes('/group/participants/'))return ok({participants:[
+ {id:'5554999999999@s.whatsapp.net'},{id:'5554999999988@lid'},
+ {id:'5554988888888@s.whatsapp.net'},{phoneNumber:'5554988888888@s.whatsapp.net'},
+ {id:'123@lid',phoneNumber:'5554977777777@s.whatsapp.net'},
+ ...Array.from({length:60},(_,i)=>({id:(5554960000000+i)+'@s.whatsapp.net'}))]})
  if(url.includes('fetchAllGroups')){
-  assert(url.endsWith('/'+name+'?getParticipants=false'))
+ assert(url.endsWith('/'+name+'?getParticipants=false'))
   return ok([{id:'1@g.us',subject:'Zeta',participants:[{id:'private'}]},{id:'2@g.us',subject:'Água',size:9},{id:'1@g.us'}])
  }
  assert(url.endsWith('/'+name))
@@ -30,8 +35,8 @@ global.fetch=async(url,o)=>{
  if(url.includes('/connect/'))return ok({base64:'data:image/png;base64,def='})
  return ok({instance:{state}})
 }
-async function run(action,sender){
- const result=await api({method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+process.env.PANEL_PASSWORD},body:{action,sender}},{setHeader(){},status(){return this},json:d=>d})
+async function run(action,sender,extra={}){
+ const result=await api({method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+process.env.PANEL_PASSWORD},body:{action,sender,...extra}},{setHeader(){},status(){return this},json:d=>d})
  assert(!JSON.stringify(result).includes(token))
  return result
 }
@@ -43,7 +48,14 @@ async function run(action,sender){
  state='open';rows[0].ownerJid='5554999999999@s.whatsapp.net'
  const {number}=await run('connection')
  assert.equal(number,'5554999999999')
- assert.deepEqual((await run('groups')).groups,[{name:'Água',size:9},{name:'Zeta',size:null}])
+ assert.deepEqual((await run('groups')).groups,[{id:'2@g.us',name:'Água',size:9},{id:'1@g.us',name:'Zeta',size:null}])
+ const copy=(limit,existing=[],groupId='1@g.us')=>run('members',number,{limit,existing,groupId})
+ assert.deepEqual((await copy(2)).numbers,['5554988888888','5554977777777'])
+ assert.deepEqual((await copy(1,['5554988888888'])).numbers,['5554977777777'])
+ assert.equal((await copy(50)).numbers.length,50)
+ assert((await copy(51)).error)
+ assert((await copy(50,['5554988888888'])).error)
+ assert((await copy(1,[],'3@g.us')).error)
  assert((await run('start','123')).error)
  assert.equal(sent,0)
  await run('start',number);assert.equal(sent,1)

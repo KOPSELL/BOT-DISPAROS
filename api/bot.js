@@ -27,13 +27,13 @@ module.exports=async(req,res)=>{
  }
  try{
  const action=req.body?.action
- if(!["groups","pair","connection","logout","status","simulate","start","pause","resume","cancel"].includes(action))return fail(400,"Comando inválido.")
+ if(!["members","groups","pair","connection","logout","status","simulate","start","pause","resume","cancel"].includes(action))return fail(400,"Comando inválido.")
  const wa=require("../lib/whatsapp")
- if(["groups","pair","connection","logout"].includes(action))return res.json(await wa(action,panel))
+ if(["members","groups","pair","connection","logout"].includes(action))return res.json(await wa(action,panel,req.body))
  if(["start","resume"].includes(action)){
  const state=await wa(action,panel)
  if(!state.connected||!state.number||state.number!==req.body.sender)return fail(409,"Confira o número conectado antes de enviar.")
  }
  return res.json(await panel(req.body))
- }catch(e){if(req.body?.action==="groups"&&!e.publicInfo)return fail(502,"Falha ao consultar grupos. Tente atualizar a lista.");if(e.publicInfo)return fail(409,e.publicInfo);if(["groups","pair","connection","logout"].includes(req.body?.action))return fail(502,"Verifique a conexão da Evolution e do n8n.");return fail(502,'Sem confirmação do n8n. Atualize a fila antes de repetir.')}
+ }catch(e){if(["groups","members"].includes(req.body?.action)&&!e.publicInfo)return fail(502,"Falha ao consultar grupos. Tente atualizar a lista.");if(e.publicInfo)return fail(409,e.publicInfo);if(["members","groups","pair","connection","logout"].includes(req.body?.action))return fail(502,"Verifique a conexão da Evolution e do n8n.");return fail(502,'Sem confirmação do n8n. Atualize a fila antes de repetir.')}
 }

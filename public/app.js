@@ -132,17 +132,20 @@ function drawGroups(){
  const query=normalizeGroup($('searchGroups').value)
  const results=groupRows.filter(g=>normalizeGroup(g.name).includes(query))
  $('totalGroups').textContent=groupRows.length
- $('groupInfo').textContent=!groupRows.length?'Nenhum grupo nesta conta.':!results.length?'Nenhum grupo encontrado.':query?results.length+' de '+groupRows.length+' grupos':'Somente consulta · ordem alfabética'
+ $('groupInfo').textContent=!groupRows.length?'Nenhum grupo nesta conta.':!results.length?'Nenhum grupo encontrado.':query?results.length+' de '+groupRows.length+' grupos':'Ordem alfabética'
  $('groupList').replaceChildren(...results.map(g=>{
   const row=document.createElement('li'),count=document.createElement('small')
-  row.textContent=g.name
+  const title=document.createElement('span'),copy=document.createElement('button')
+  title.textContent=g.name;copy.textContent='Copiar números'
+  copy.onclick=()=>openPicker(g)
   count.textContent=g.size==null?'':g.size+(g.size===1?' participante':' participantes')
-  row.append(count)
+  row.append(title,count,copy)
   return row
  }))
 }
 function syncGroups(owner){
  if(groupOwner===owner)return
+ if($('picker').open)$('picker').close()
  groupVersion++;groupOwner=owner;groupRows=[]
  $('groups').hidden=!owner
  $('searchGroups').value=''
@@ -172,3 +175,47 @@ async function loadGroups(){
 }
 $('searchGroups').oninput=drawGroups
 $('reloadGroups').onclick=loadGroups
+
+let picked,copyVersion=0
+function openPicker(g){
+ render()
+ picked=g.id
+ const room=Math.max(0,50-numbers.length)
+ $('pickTitle').textContent=g.name
+ $('amount').max=room
+ $('amount').value=room?Math.min(10,room):''
+ $('copyNow').disabled=$('amount').disabled=!room
+ $('room').textContent=room?'Até '+room+' novos números. Limite de 50 na lista.':'Lista cheia. Retire números para continuar.'
+ $('copyInfo').textContent=''
+ $('picker').showModal()
+ if(room)$('amount').select()
+}
+$('dismiss').onclick=()=>$('picker').close()
+$('picker').onclose=()=>{copyVersion++}
+$('copyForm').onsubmit=async e=>{
+ e.preventDefault()
+ const limit=Number($('amount').value),owner=groupOwner,version=++copyVersion
+ render()
+ const original=$('list').value
+ if(!owner||!Number.isInteger(limit)||limit<1||limit+numbers.length>50)return
+ $('copyNow').disabled=$('amount').disabled=true
+ $('copyInfo').textContent='Consultando participantes…'
+ try{
+  const r=await fetch('/api/bot',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('pass').value},body:JSON.stringify({action:'members',sender:owner,groupId:picked,existing:numbers,limit}),signal:AbortSignal.timeout(35000)})
+  const data=await r.json()
+  if(version!==copyVersion||!$('picker').open||owner!==groupOwner)return
+  if(!r.ok)throw Error(data.info)
+  if(data.number!==owner||original!==$('list').value)throw Error('A lista ou a conta mudou. Abra o grupo novamente.')
+  const added=data.numbers
+  if(!added.length)throw Error('Nenhum número brasileiro novo disponível. Telefones ocultos, o seu e repetidos são ignorados.')
+  $('list').value=[original.trim(),...added].filter(Boolean).join('\n')
+  $('consent').checked=false
+  edit()
+  $('count').textContent+=' · '+added.length+' de '+limit+' adicionados'
+  $('picker').close()
+  $('list').focus()
+  $('list').scrollTop=$('list').scrollHeight
+  $('list').scrollIntoView({block:'center',behavior:'smooth'})
+ }catch(err){if(version===copyVersion)$('copyInfo').textContent=err.message}
+ finally{if(version===copyVersion)$('copyNow').disabled=$('amount').disabled=false}
+}
