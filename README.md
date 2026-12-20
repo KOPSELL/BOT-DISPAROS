@@ -1,21 +1,31 @@
 # Disparo Bot | Kopcode
 
-Projeto independente. Sem banco externo. Use uma instância Evolution dedicada. Não altere o webhook de uma instância do Menu. O fluxo substitui o anterior para este bot, não compartilha o histórico nem os descadastros antigos. Se já tiver bloqueios, exclua esses números das listas antes da migração.
+Painel de um operador para uma conta WhatsApp. A sessão fica na Evolution. A senha do painel permite também parear e desconectar. Não compartilhe a senha. Use produção HTTPS e limite requisições na hospedagem.
 
-## n8n
-1. Importe workflow/Disparo-Bot.json. Em Configurar e controlar e Comandos do painel copie a mesma primeira linha configurada. admin é o número de outro WhatsApp com 55 e DDD, instancia é o nome exato na Evolution, base é a URL HTTPS sem /manager. Mantenha teste=true em ambos.
-2. Crie três credenciais Header Auth distintas. Em Painel web use x-panel-token com valor aleatório de 32 caracteres ou mais. Em Entrada WhatsApp use x-kop-token com outro segredo. Em Evolution API use apikey com a chave da instância.
-3. Publique. Na instância dedicada configure MESSAGES_UPSERT sem separar por evento, com a URL de produção de Entrada WhatsApp e o cabeçalho x-kop-token correspondente. Se o seu Manager não aceitar cabeçalhos, configure pelo endpoint de configuração da Evolution antes de liberar envios. Verifique que uma resposta SAIR bloqueia esse número na simulação.
-4. Use a URL de produção de Painel web na Vercel.
+## Configuração única
 
-## Vercel
-Importe a raiz como novo projeto Other, sem build, saída public. Configure no servidor, sem prefixo público, e faça deploy.
-- PANEL_PASSWORD senha aleatória ASCII de pelo menos 16 caracteres, sem espaços.
-- N8N_URL URL HTTPS de produção terminando em /webhook/disparo-painel.
-- N8N_TOKEN mesmo valor de x-panel-token.
+1. No n8n importe workflow/Disparo-Bot.json. Se o fluxo do painel já existe, mantenha o mesmo fluxo para preservar os descadastros e confira os caminhos dos webhooks. Não ative duas cópias. Finalize filas anteriores antes de alterar a instância.
+2. Em Configurar e controlar e Comandos do painel use a mesma primeira linha. admin é um segundo WhatsApp com 55 e DDD para os comandos e o relatório. instancia deve ser KOPCODE-DISPAROS. base é a URL HTTPS da Evolution sem /manager. Mantenha teste=true em ambos no primeiro teste.
+3. Crie as credenciais Header Auth abaixo e publique o fluxo. Use valores aleatórios distintos de 32 caracteres alfanuméricos para os três segredos. Guarde os valores na Vercel, nunca no GitHub.
 
-Abra o site, conecte, cole números brasileiros ou importe texto/CSV de uma coluna sem título e simule. Para enviar de verdade altere teste=false nos dois nós e publique. Confira a indicação Envio real e teste primeiro com um contato próprio autorizado. O relatório final vai ao administrador. Atualizar consulta a fila. Aceite pela API não garante entrega.
+| Nó n8n | Nome do cabeçalho | Valor igual à variável na Vercel |
+|---|---|---|
+| Painel web | x-panel-token | N8N_TOKEN |
+| Entrada WhatsApp | x-kop-token | WHATSAPP_WEBHOOK_TOKEN |
+| Evolution API | apikey | EVOLUTION_INSTANCE_TOKEN |
 
-## Limites
-Um operador e uma campanha por vez. Evite ações simultâneas. O estado estático do n8n depende de execuções de produção concluídas com sucesso. Execuções concorrentes podem sobrescrever dados e causar repetições ou perda de bloqueios. Não use para alto volume. Se houver falha, confira a Evolution antes de repetir. Não compartilhe senhas ou exportações configuradas. Use limite de requisições na hospedagem.
-Teste local com Node 22+ executando node test.cjs.
+4. Vercel → projeto BOT-DISPAROS → Settings → Environment Variables. Além dos três valores acima, salve as quatro variáveis abaixo somente em Production. Faça Redeploy. Framework Other, saída public.
+- PANEL_PASSWORD senha aleatória ASCII de 16 ou mais caracteres sem espaços.
+- N8N_URL URL HTTPS de produção do Painel web terminando em /webhook/disparo-painel. A entrada da Evolution usa o mesmo domínio e o caminho do JSON.
+- EVOLUTION_URL URL da API v2 igual a base.
+- EVOLUTION_API_KEY chave global da Evolution para criar e localizar a instância. Use um servidor dedicado se precisar de isolamento das chaves administrativas. O código só gerencia KOPCODE-DISPAROS. Não reutilize uma instância de outro projeto.
+
+## Uso
+
+Entre com a senha, clique em Conectar WhatsApp e leia o código em Aparelhos conectados. O painel configura MESSAGES_UPSERT. Se o código expirar, gere outro. Sair do painel mantém o número conectado. Desconectar encerra a sessão. Para trocar, finalize ou cancele primeiro a campanha. A lista de descadastros permanece no fluxo ao trocar de número.
+
+Simule com um contato próprio. Verifique que SAIR recebido de um segundo contato de teste o exclui da simulação. Para liberar envios, altere teste=false nos dois nós e publique novamente. Confira o número e teste um envio autorizado. Aceite da API não garante entrega.
+
+Um operador e uma campanha por vez. O estado estático do n8n depende de execuções de produção concluídas. Execuções concorrentes podem sobrescrever dados. Se o telefone perder conexão durante o envio, pause a fila e confira os resultados antes de repetir. Não há reenvio automático. O QR exige Evolution v2 com Baileys, token por instância, ownerJid e QR em PNG base64.
+
+Testes locais com Node 22 ou superior: node test.cjs e node test-qr.cjs.
